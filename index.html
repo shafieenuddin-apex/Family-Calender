@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ms">
 <head>
@@ -6,6 +7,9 @@
     <title>Kalendar &amp; Peringatan Ringkas</title>
     <!-- Tailwind CSS CDN untuk gaya responsif moden -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase JS SDK v10.12.5 (Compat) untuk sambungan Realtime Database -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
     <style>
         :root {
             --app-bg: #f1f5f9;
@@ -73,6 +77,11 @@
                 <div class="min-w-0">
                     <h1 id="appTitleDisplay" class="text-lg sm:text-xl font-extrabold text-slate-900 truncate">Kalendar &amp; Peringatan Ringkas</h1>
                     <p id="appSubtitleDisplay" class="text-xs text-slate-500">Kalendar Kuda Malaysia • Hijrah • Kongsi Profil</p>
+                    <!-- Lencana Status Segerak Awan (Kod Keluarga) -->
+                    <button type="button" id="roomStatusBadge" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer" title="Tukar Kod Keluarga">
+                        <span id="roomStatusDot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span id="roomStatusText">Mod Luar Talian</span>
+                    </button>
                 </div>
             </div>
 
@@ -345,6 +354,27 @@
                             </button>
                         </form>
                     </div>
+
+                    <!-- Kod Keluarga & Segerak Awan (Firebase) -->
+                    <div class="space-y-3 pt-4 border-t border-slate-100">
+                        <div>
+                            <h3 id="settingsRoomHeading" class="text-sm font-extrabold text-slate-900">Kod Keluarga &amp; Segerak Awan</h3>
+                            <p id="settingsRoomSub" class="text-xs text-slate-500">Semua ahli keluarga dengan kod yang sama akan sentiasa dikemas kini secara langsung (real-time). Data kawan dengan kod berbeza tidak akan bercampur.</p>
+                        </div>
+                        <form id="settingsRoomForm" class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                            <input type="text" id="settingsRoomCodeInput" placeholder="cth: KLG-2026" maxlength="24"
+                                class="flex-1 min-w-[140px] px-3.5 py-2 text-sm font-bold uppercase bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-300 focus:bg-white">
+                            <button id="settingsRoomSaveBtn" type="submit" class="btn-accent px-4 py-2 rounded-xl text-xs font-bold shadow-sm cursor-pointer shrink-0">
+                                Tukar Kod
+                            </button>
+                        </form>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnUploadLocalToCloud" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-700 cursor-pointer transition-colors">
+                                Muat Naik Data Lama ke Awan
+                            </button>
+                            <span id="settingsSyncStateLabel" class="text-[11px] font-semibold text-slate-500"></span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 3. Profil Individu (Daddy / Mummy) -->
@@ -396,6 +426,40 @@
                     </button>
                     <button id="pwUnlockBtn" type="submit" class="btn-accent px-5 py-2 rounded-xl text-xs font-bold shadow-sm cursor-pointer">
                         Buka Kunci
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL KOD KELUARGA (KALI PERTAMA / TUKAR BILIK) -->
+    <div id="roomModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-slate-800">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="roomModalHeading" class="text-base font-extrabold text-slate-900">Kod Keluarga / Room Code</h3>
+                    <p id="roomModalSub" class="text-xs text-slate-500">Masukkan kod rahsia keluarga supaya data sentiasa up-to-date &amp; terasing.</p>
+                </div>
+            </div>
+
+            <form id="roomModalForm" class="space-y-3">
+                <div>
+                    <label id="roomModalInputLabel" for="roomModalInput" class="block text-xs font-semibold text-slate-700 mb-1">Cipta atau masukkan kod (cth: KLG-2026)</label>
+                    <input type="text" id="roomModalInput" placeholder="KLG-2026" maxlength="24" required autocomplete="off"
+                        class="w-full px-4 py-2.5 text-sm font-bold uppercase tracking-wide bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white">
+                    <p id="roomModalHint" class="text-[11px] text-slate-500 mt-1.5">Kongsi kod ini dengan ahli keluarga sahaja. Kawan boleh guna kod lain.</p>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" id="btnCancelRoomModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                        Guna Luar Talian
+                    </button>
+                    <button id="roomModalSubmitBtn" type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">
+                        Sambung Awan
                     </button>
                 </div>
             </form>
@@ -493,6 +557,31 @@
             const TODAY_YEAR = 2026;
             const TODAY_MONTH = 11; // Disember (0-indexed)
             const STORAGE_KEY = 'kalendar_peringatan_ringkas_v8';
+            const ROOM_STORAGE_KEY = 'kalendar_peringatan_room_code_v1';
+
+            // Konfigurasi Firebase Realtime Database (cal-fam-55ad8)
+            const firebaseConfig = {
+                apiKey: "AIzaSyApJ_VB3VelmHYotOgXhiUcshXJF20TyL4",
+                authDomain: "cal-fam-55ad8.firebaseapp.com",
+                databaseURL: "https://cal-fam-55ad8-default-rtdb.asia-southeast1.firebasedatabase.app",
+                projectId: "cal-fam-55ad8",
+                storageBucket: "cal-fam-55ad8.firebasestorage.app",
+                messagingSenderId: "947081995136",
+                appId: "1:947081995136:web:4ebbd89d033f98efaa5765"
+            };
+
+            let fbDb = null;
+            let activeRoomRef = null;
+            try {
+                if (typeof firebase !== 'undefined') {
+                    const fbApp = firebase.apps && firebase.apps.length > 0
+                        ? firebase.app()
+                        : firebase.initializeApp(firebaseConfig);
+                    fbDb = firebase.database(fbApp);
+                }
+            } catch (err) {
+                console.warn('Firebase gagal dimulakan:', err);
+            }
 
             // Nama Bulan Hijrah (Melayu & English)
             const HIJRI_MONTHS_MS = [
@@ -583,7 +672,23 @@
                     toastInvalidImg: 'Fail gambar tidak sah.',
                     toastImgReadErr: 'Gagal membaca fail gambar.',
                     toastStorageFull: 'Storan penuh! Cuba padam gambar lama.',
-                    toastSelectImgFirst: 'Sila pilih gambar terlebih dahulu.'
+                    toastSelectImgFirst: 'Sila pilih gambar terlebih dahulu.',
+                    roomOffline: 'Mod Luar Talian',
+                    roomConnecting: 'Menyambung...',
+                    roomLivePrefix: 'Live:',
+                    roomError: 'Ralat Awan',
+                    settingsRoomHeading: 'Kod Keluarga & Segerak Awan',
+                    settingsRoomSub: 'Semua ahli keluarga dengan kod yang sama akan sentiasa dikemas kini secara langsung (real-time). Data kawan dengan kod berbeza tidak akan bercampur.',
+                    settingsRoomSaveBtn: 'Tukar Kod',
+                    uploadLocalToCloud: 'Muat Naik Data Lama ke Awan',
+                    roomModalHeading: 'Kod Keluarga / Room Code',
+                    roomModalSub: 'Masukkan kod rahsia keluarga supaya data sentiasa up-to-date & terasing.',
+                    roomModalInputLabel: 'Cipta atau masukkan kod (cth: KLG-2026)',
+                    roomModalHint: 'Kongsi kod ini dengan ahli keluarga sahaja. Kawan boleh guna kod lain.',
+                    roomModalCancel: 'Guna Luar Talian',
+                    roomModalSubmit: 'Sambung Awan',
+                    toastRoomConnected: 'Disambung ke Kod Keluarga:',
+                    toastLocalUploaded: 'Data tempatan berjaya dimuat naik ke awan!'
                 },
                 en: {
                     subtitle: 'Malaysia Horse Calendar • Hijri • Shared Profiles',
@@ -660,7 +765,23 @@
                     toastInvalidImg: 'Invalid image file.',
                     toastImgReadErr: 'Failed to read image file.',
                     toastStorageFull: 'Storage full! Try deleting old images.',
-                    toastSelectImgFirst: 'Please choose an image first.'
+                    toastSelectImgFirst: 'Please choose an image first.',
+                    roomOffline: 'Offline Mode',
+                    roomConnecting: 'Connecting...',
+                    roomLivePrefix: 'Live:',
+                    roomError: 'Cloud Error',
+                    settingsRoomHeading: 'Family Room Code & Cloud Sync',
+                    settingsRoomSub: 'All family members using the same code stay updated in real-time. Friends with another code remain strictly separate.',
+                    settingsRoomSaveBtn: 'Change Code',
+                    uploadLocalToCloud: 'Sync Local Data to Cloud',
+                    roomModalHeading: 'Family Room Code',
+                    roomModalSub: 'Enter a private family code so your data stays synced & separate.',
+                    roomModalInputLabel: 'Create or enter code (e.g. KLG-2026)',
+                    roomModalHint: 'Share this code only with family. Friends can use a different code.',
+                    roomModalCancel: 'Use Offline',
+                    roomModalSubmit: 'Connect Cloud',
+                    toastRoomConnected: 'Connected to Room Code:',
+                    toastLocalUploaded: 'Local data uploaded to cloud successfully!'
                 }
             };
 
@@ -733,98 +854,23 @@
                 pendingQuickImage: '',
                 pendingEditImage: '',
                 reminders: [],
-                settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS))
+                settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+                roomCode: '',
+                cloudStatus: 'offline', // 'offline' | 'connecting' | 'live' | 'error'
+                isApplyingRemote: false
             };
 
             // --- UTILITI ---
+            function sanitizeRoomCode(raw) {
+                return (raw || '')
+                    .toString()
+                    .trim()
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9_-]/g, '');
+            }
+
             function getLangPack() {
-                return state.settings.calendarLang === 'en' ? I18N.en : I18N.ms;
-            }
-
-            function getHijriMonthNames() {
-                return state.settings.calendarLang === 'en' ? HIJRI_MONTHS_EN : HIJRI_MONTHS_MS;
-            }
-
-            function setText(id, val) {
-                const el = document.getElementById(id);
-                if (el) el.textContent = val;
-            }
-
-            function escapeHtml(str) {
-                if (typeof str !== 'string') return '';
-                return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            }
-
-            function pad2(n) {
-                return String(n).padStart(2, '0');
-            }
-
-            function toIsoDate(y, mZero, d) {
-                return `${y}-${pad2(mZero + 1)}-${pad2(d)}`;
-            }
-
-            function formatDateDisplay(isoStr) {
-                const parts = (isoStr || '').split('-').map(Number);
-                if (parts.length !== 3 || parts.some(isNaN)) return isoStr;
-                const lang = getLangPack();
-                return `${parts[2]} ${lang.months[parts[1] - 1]} ${parts[0]}`;
-            }
-
-            function getProfileById(id) {
-                return state.settings.profiles.find(p => p.id === id)
-                    || state.settings.profiles[0]
-                    || { id: 'p1', name: 'Daddy', color: '#2563eb' };
-            }
-
-            let toastTimer = null;
-            function showToast(msg) {
-                const toast = document.getElementById('toast');
-                const toastMsg = document.getElementById('toastMsg');
-                if (!toast || !toastMsg) return;
-                toastMsg.textContent = msg;
-                toast.classList.remove('opacity-0');
-                toast.classList.add('opacity-100');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
-                    toast.classList.remove('opacity-100');
-                    toast.classList.add('opacity-0');
-                }, 2600);
-            }
-
-            // --- PENYIMPANAN LOCALSTORAGE (SELAMAT DENGAN TRY/CATCH) ---
-            function loadData() {
-                try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    if (raw) {
-                        const parsed = JSON.parse(raw);
-                        if (parsed && typeof parsed === 'object') {
-                            if (parsed.settings) {
-                                state.settings = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), parsed.settings);
-                                if (!Array.isArray(state.settings.profiles) || state.settings.profiles.length === 0) {
-                                    state.settings.profiles = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.profiles));
-                                }
-                                if (!state.settings.settingsPassword) {
-                                    state.settings.settingsPassword = '1234';
-                                }
-                                if (state.settings.calendarLang !== 'en' && state.settings.calendarLang !== 'ms') {
-                                    state.settings.calendarLang = 'ms';
-                                }
-                            }
-                            if (Array.isArray(parsed.reminders)) {
-                                state.reminders = parsed.reminders;
-                            } else {
-                                state.reminders = INITIAL_REMINDERS.slice();
-                            }
-                            return;
-                        }
-                    }
-                } catch (err) {
-                    console.warn('Gagal membaca localStorage:', err);
-                }
-                state.reminders = INITIAL_REMINDERS.slice();
-            }
-
-            function saveAll() {
+            function saveAll(skipCloudPush) {
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify({
                         settings: state.settings,
@@ -833,6 +879,168 @@
                 } catch (err) {
                     showToast(getLangPack().toastStorageFull);
                 }
+                if (!skipCloudPush && !state.isApplyingRemote) {
+                    pushStateToCloud();
+                }
+            }
+
+            // --- SEGERAK AWAN (FIREBASE REALTIME DATABASE + KOD KELUARGA) ---
+            function updateRoomStatusUI() {
+                const dot = document.getElementById('roomStatusDot');
+                const text = document.getElementById('roomStatusText');
+                const settingsLabel = document.getElementById('settingsSyncStateLabel');
+                const settingsInput = document.getElementById('settingsRoomCodeInput');
+                const lang = getLangPack();
+
+                if (settingsInput && state.roomCode) {
+                    settingsInput.value = state.roomCode;
+                }
+
+                let dotClass = 'w-2 h-2 rounded-full shrink-0 ';
+                let label = lang.roomOffline;
+
+                if (state.cloudStatus === 'live' && state.roomCode) {
+                    dotClass += 'bg-emerald-500 animate-pulse';
+                    label = `${lang.roomLivePrefix} ${state.roomCode}`;
+                } else if (state.cloudStatus === 'connecting' && state.roomCode) {
+                    dotClass += 'bg-amber-500';
+                    label = `${lang.roomConnecting} (${state.roomCode})`;
+                } else if (state.cloudStatus === 'error') {
+                    dotClass += 'bg-rose-500';
+                    label = lang.roomError;
+                } else {
+                    dotClass += 'bg-slate-400';
+                    label = lang.roomOffline;
+                }
+
+                if (dot) dot.className = dotClass;
+                if (text) text.textContent = label;
+                if (settingsLabel) settingsLabel.textContent = label;
+            }
+
+            function pushStateToCloud() {
+                if (!fbDb || !state.roomCode) return;
+                const cleanCode = sanitizeRoomCode(state.roomCode);
+                if (!cleanCode) return;
+
+                try {
+                    const roomRef = fbDb.ref(`rooms/${cleanCode}`);
+                    // Jangan segerakkan kata laluan Tetapan tempatan & profil aktif peranti jika tidak mahu;
+                    // simpan reminders, profiles, dan tetapan tema/bahasa bersama.
+                    const sharedSettings = {
+                        appTitle: state.settings.appTitle,
+                        calendarLang: state.settings.calendarLang,
+                        bgColor: state.settings.bgColor,
+                        textColor: state.settings.textColor,
+                        btnColor: state.settings.btnColor,
+                        bgImage: state.settings.bgImage || ''
+                    };
+                    roomRef.set({
+                        reminders: state.reminders || [],
+                        profiles: state.settings.profiles || DEFAULT_SETTINGS.profiles,
+                        settings: sharedSettings,
+                        updatedAt: Date.now()
+                    }).catch(err => {
+                        console.warn('Gagal menulis ke Firebase:', err);
+                        state.cloudStatus = 'error';
+                        updateRoomStatusUI();
+                    });
+                } catch (err) {
+                    console.warn('Ralat segerak awan:', err);
+                }
+            }
+
+            function connectToRoom(rawCode, shouldPushLocalIfEmpty) {
+                const cleanCode = sanitizeRoomCode(rawCode);
+                if (!cleanCode) return;
+
+                state.roomCode = cleanCode;
+                try {
+                    localStorage.setItem(ROOM_STORAGE_KEY, cleanCode);
+                } catch (e) {}
+
+                if (activeRoomRef) {
+                    try { activeRoomRef.off(); } catch (e) {}
+                    activeRoomRef = null;
+                }
+
+                if (!fbDb) {
+                    state.cloudStatus = 'error';
+                    updateRoomStatusUI();
+                    return;
+                }
+
+                state.cloudStatus = 'connecting';
+                updateRoomStatusUI();
+
+                activeRoomRef = fbDb.ref(`rooms/${cleanCode}`);
+                activeRoomRef.on('value', snapshot => {
+                    const data = snapshot.val();
+                    state.cloudStatus = 'live';
+                    updateRoomStatusUI();
+
+                    if (!data) {
+                        // Bilik baharu kosong di awan: simpan data semasa ke bilik ini
+                        if (shouldPushLocalIfEmpty) {
+                            pushStateToCloud();
+                        }
+                        return;
+                    }
+
+                    state.isApplyingRemote = true;
+                    try {
+                        if (Array.isArray(data.reminders)) {
+                            state.reminders = data.reminders;
+                        } else if (data.reminders && typeof data.reminders === 'object') {
+                            state.reminders = Object.values(data.reminders);
+                        } else {
+                            state.reminders = [];
+                        }
+
+                        if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+                            state.settings.profiles = data.profiles;
+                            if (!state.settings.profiles.some(p => p.id === state.settings.activeProfileId)) {
+                                state.settings.activeProfileId = state.settings.profiles[0].id;
+                            }
+                        }
+
+                        if (data.settings && typeof data.settings === 'object') {
+                            if (typeof data.settings.appTitle === 'string') state.settings.appTitle = data.settings.appTitle;
+                            if (data.settings.calendarLang === 'ms' || data.settings.calendarLang === 'en') state.settings.calendarLang = data.settings.calendarLang;
+                            if (typeof data.settings.bgColor === 'string') state.settings.bgColor = data.settings.bgColor;
+                            if (typeof data.settings.textColor === 'string') state.settings.textColor = data.settings.textColor;
+                            if (typeof data.settings.btnColor === 'string') state.settings.btnColor = data.settings.btnColor;
+                            if (typeof data.settings.bgImage === 'string') state.settings.bgImage = data.settings.bgImage;
+                        }
+
+                        saveAll(true);
+                        renderAll();
+                        renderSettingsUI();
+                    } finally {
+                        state.isApplyingRemote = false;
+                    }
+                }, err => {
+                    console.warn('Firebase listener error:', err);
+                    state.cloudStatus = 'error';
+                    updateRoomStatusUI();
+                });
+            }
+
+            function openRoomModal() {
+                const modal = document.getElementById('roomModal');
+                const inp = document.getElementById('roomModalInput');
+                if (!modal || !inp) return;
+                inp.value = state.roomCode || '';
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => inp.focus(), 50);
+            }
+
+            function closeRoomModal() {
+                const modal = document.getElementById('roomModal');
+                if (!modal) return;
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
             }
 
             // --- MAMPATAN IMEJ HTML5 CANVAS (LEBAR MAKS 600px, KUALITI 0.7) ---
@@ -1141,6 +1349,18 @@
                 setText('btnRemoveEditImage', lang.removeImg);
                 setText('btnCancelEdit', lang.cancel);
                 setText('editSaveBtn', lang.saveChanges);
+
+                setText('settingsRoomHeading', lang.settingsRoomHeading);
+                setText('settingsRoomSub', lang.settingsRoomSub);
+                setText('settingsRoomSaveBtn', lang.settingsRoomSaveBtn);
+                setText('btnUploadLocalToCloud', lang.uploadLocalToCloud);
+                setText('roomModalHeading', lang.roomModalHeading);
+                setText('roomModalSub', lang.roomModalSub);
+                setText('roomModalInputLabel', lang.roomModalInputLabel);
+                setText('roomModalHint', lang.roomModalHint);
+                setText('btnCancelRoomModal', lang.roomModalCancel);
+                setText('roomModalSubmitBtn', lang.roomModalSubmit);
+                updateRoomStatusUI();
             }
 
             function applyTheme() {
@@ -1635,8 +1855,55 @@
 
             // --- MULA APLIKASI & PENGENDALI ACARA ---
             loadData();
+            try {
+                const savedRoom = localStorage.getItem(ROOM_STORAGE_KEY) || '';
+                state.roomCode = sanitizeRoomCode(savedRoom);
+            } catch (e) {}
+
             renderAll();
             renderSettingsUI();
+
+            if (state.roomCode) {
+                connectToRoom(state.roomCode, true);
+            } else {
+                updateRoomStatusUI();
+                openRoomModal();
+            }
+
+            // Lencana & Modal Kod Keluarga
+            const roomStatusBadge = document.getElementById('roomStatusBadge');
+            if (roomStatusBadge) {
+                roomStatusBadge.addEventListener('click', openRoomModal);
+            }
+            document.getElementById('btnCancelRoomModal').addEventListener('click', closeRoomModal);
+            document.getElementById('roomModal').addEventListener('click', e => {
+                if (e.target.id === 'roomModal') closeRoomModal();
+            });
+            document.getElementById('roomModalForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const code = sanitizeRoomCode(document.getElementById('roomModalInput').value);
+                if (!code) return;
+                closeRoomModal();
+                connectToRoom(code, true);
+                showToast(`${getLangPack().toastRoomConnected} ${code}`);
+            });
+
+            // Tetapan: Tukar Kod Keluarga & Muat Naik Data Lama ke Awan
+            document.getElementById('settingsRoomForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const code = sanitizeRoomCode(document.getElementById('settingsRoomCodeInput').value);
+                if (!code) return;
+                connectToRoom(code, true);
+                showToast(`${getLangPack().toastRoomConnected} ${code}`);
+            });
+            document.getElementById('btnUploadLocalToCloud').addEventListener('click', () => {
+                if (!state.roomCode) {
+                    openRoomModal();
+                    return;
+                }
+                pushStateToCloud();
+                showToast(getLangPack().toastLocalUploaded);
+            });
 
             // Navigasi Tab
             const tabBtnMain = document.getElementById('tabBtnMain');
@@ -1918,3 +2185,4 @@
     </script>
 </body>
 </html>
+```
