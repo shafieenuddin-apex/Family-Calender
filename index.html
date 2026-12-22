@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalendar & Peringatan Ringkas</title>
+  <!-- Tailwind CSS CDN untuk gaya responsif -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --app-bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+    }
+    body {
+      background-color: var(--app-bg);
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .day-cell {
+      min-height: 76px;
+      transition: all 0.15s ease;
+    }
+    @media (min-width: 640px) {
+      .day-cell {
+        min-height: 92px;
+      }
+    }
+    .day-cell:active {
+      transform: scale(0.97);
+    }
+    .holiday-badge {
+      font-size: 9px;
+      line-height: 1.1;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- Container Utama -->
+  <div class="max-w-3xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
+
+    <!-- Header Kad Utama -->
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 id="txt-app-title" class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Kalendar & Peringatan Ringkas</h1>
+            <p id="txt-app-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Kalendar Kuda Malaysia • Hijrah • Kongsi Profil</p>
+            
+            <!-- Status Sync Firebase -->
+            <div class="flex flex-wrap items-center gap-2 mt-2">
+              <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span id="sync-text">Mod Luar Talian</span>
+              </span>
+              <button onclick="openRoomModal()" id="btn-room-code-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition border border-blue-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                <span id="current-room-label">Kod: -</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Butang Tukar Bahasa -->
+        <button onclick="toggleLanguage()" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+          <span id="txt-lang-toggle">EN</span>
+        </button>
+      </div>
+
+      <!-- Tab Navigasi -->
+      <div class="flex gap-2 mt-4 bg-slate-100 p-1 rounded-2xl">
+        <button id="tab-main" onclick="switchTab('main')" class="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition bg-blue-600 text-white shadow-sm">
+          Peringatan & Kalendar
+        </button>
+        <button id="tab-settings" onclick="switchTab('settings')" class="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span id="txt-tab-settings">Tetapan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- KANDUNGAN TAB UTAMA: PERINGATAN & KALENDAR -->
+    <!-- ========================================== -->
+    <div id="view-main" class="space-y-4">
+
+      <!-- Kad Rekod Peringatan Pantas -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+        <h2 id="txt-record-title" class="text-base font-bold text-slate-900 mb-3">Rekod Peringatan</h2>
+        
+        <!-- Pilih Profil -->
+        <div class="mb-3">
+          <label id="txt-profile-label" class="block text-xs font-medium text-slate-500 mb-1.5">Profil:</label>
+          <div id="profile-selector" class="flex flex-wrap gap-2">
+            <!-- Dijana melalui JS -->
+          </div>
+        </div>
+
+        <!-- Input Tajuk Peringatan -->
+        <div class="mb-3">
+          <textarea id="reminder-input" rows="2" placeholder="Tulis peringatan ringkas di sini..." class="w-full rounded-2xl border border-slate-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-none transition"></textarea>
+        </div>
+
+        <!-- Tarikh & Masa Pilihan (Disembunyikan atau Ringkas) -->
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label id="txt-date-label" class="block text-[11px] font-medium text-slate-500 mb-1">Tarikh</label>
+            <input type="date" id="reminder-date" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+          </div>
+          <div>
+            <label id="txt-time-label" class="block text-[11px] font-medium text-slate-500 mb-1">Masa (Pilihan)</label>
+            <input type="time" id="reminder-time" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+          </div>
+        </div>
+
+        <!-- Pratonton Gambar jika ada dipilih -->
+        <div id="image-preview-container" class="hidden mb-3 relative inline-block">
+          <img id="image-preview" src="" alt="Preview" class="h-24 w-auto rounded-xl border border-slate-200 object-cover">
+          <button type="button" onclick="clearSelectedImage()" class="absolute -top-2 -right-2 bg-rose-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow hover:bg-rose-700">×</button>
+        </div>
+
+        <button onclick="saveReminder()" id="btn-save-reminder" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]">
+          Simpan
+        </button>
+      </div>
+
+      <!-- Kad Muat Naik Gambar Peringatan -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+        <div class="flex items-center gap-2 mb-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <h3 id="txt-upload-title" class="text-sm sm:text-base font-bold text-slate-900">Muat Naik Gambar Peringatan</h3>
+        </div>
+        <p id="txt-upload-desc" class="text-xs text-slate-500 mb-3">Pilih gambar, kemudian isi tarikh dan rekod ke kalendar.</p>
+        
+        <input type="file" id="image-upload-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+        <button onclick="document.getElementById('image-upload-input').click()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-700 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span id="txt-choose-photo">Pilih Gambar / Foto</span>
+        </button>
+      </div>
+
+      <!-- Kad Kalendar Bulanan -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-3 sm:p-5">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          
+          <div class="text-center">
+            <h2 id="calendar-month-year" class="text-base sm:text-lg font-bold text-slate-900">Disember 2026</h2>
+            <span id="calendar-hijri-month" class="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">-</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="goToToday()" id="txt-btn-today" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+              Hari Ini
+            </button>
+            <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Nama Hari -->
+        <div id="calendar-weekdays" class="calendar-grid text-center mb-1.5">
+          <!-- Dijana melalui JS -->
+        </div>
+
+        <!-- Grid Tarikh -->
+        <div id="calendar-days" class="calendar-grid">
+          <!-- Dijana melalui JS -->
+        </div>
+      </div>
+
+      <!-- Kad Senarai Peringatan Pada Tarikh Dipilih -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+        <div class="flex items-center gap-3 pb-3 mb-3 border-b border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
+            <span id="selected-day-num" class="text-lg font-extrabold leading-none">22</span>
+            <span class="text-[9px] font-bold tracking-wider uppercase mt-0.5">HB</span>
+          </div>
+          <div>
+            <h3 id="selected-date-full" class="text-sm sm:text-base font-bold text-slate-900">Selasa, 22 Disember 2026</h3>
+            <p id="selected-date-hijri" class="text-xs text-emerald-700 font-medium mt-0.5 flex items-center gap-1">
+              <span>🌙</span> <span id="selected-hijri-text">-</span>
+            </p>
+            <p id="selected-date-holiday" class="hidden text-xs text-rose-600 font-semibold mt-0.5"></p>
+          </div>
+        </div>
+
+        <h4 id="txt-reminders-on-date" class="text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-2.5">PERINGATAN PADA TARIKH INI</h4>
+        
+        <div id="selected-date-reminders" class="space-y-2.5">
+          <!-- Dijana melalui JS -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- KANDUNGAN TAB TETAPAN                      -->
+    <!-- ========================================== -->
+    <div id="view-settings" class="hidden space-y-4">
+      
+      <!-- Skrin Kunci Kata Laluan -->
+      <div id="settings-lock-screen" class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 text-center max-w-md mx-auto">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto mb-3">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900 mb-1">Tetapan Dilindungi</h2>
+        <p class="text-xs text-slate-500 mb-4">Masukkan kata laluan tetapan (lalai: <b>1234</b>).</p>
+        <input type="password" id="settings-pin-input" placeholder="Masukkan kata laluan..." class="w-full text-center tracking-widest rounded-xl border border-slate-200 px-4 py-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+        <button onclick="unlockSettings()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">
+          Buka Tetapan
+        </button>
+      </div>
+
+      <!-- Panel Tetapan Sebenar -->
+      <div id="settings-panel" class="hidden space-y-4">
+        
+        <!-- Tetapan Kod Keluarga (Firebase Sync) -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Segerak Awan (Kod Keluarga)</h3>
+          <p class="text-xs text-slate-500 mb-3">Gunakan Kod Keluarga yang sama pada telefon ahli keluarga supaya data disegerakkan secara automatik.</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="settings-room-input" placeholder="Contoh: KLG-2026" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+            <button onclick="saveRoomFromSettings()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+              Tukar Kod
+            </button>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button onclick="pushLocalDataToCloud()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              Muat Naik Data Tempatan ke Awan
+            </button>
+          </div>
+        </div>
+
+        <!-- Pengurusan Profil -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-2">Pengurusan Profil Keluarga</h3>
+          <div class="flex gap-2 mb-3">
+            <input type="text" id="new-profile-name" placeholder="Nama ahli baru (cth: Adik)" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+            <button onclick="addProfile()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              Tambah
+            </button>
+          </div>
+          <div id="settings-profiles-list" class="space-y-2">
+            <!-- Dijana melalui JS -->
+          </div>
+        </div>
+
+        <!-- Tukar Kata Laluan -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-2">Tukar Kata Laluan Tetapan</h3>
+          <div class="flex gap-2">
+            <input type="password" id="new-pin-input" placeholder="Kata laluan baru" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+            <button onclick="changePin()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              Simpan
+            </button>
+          </div>
+        </div>
+
+        <button onclick="lockSettings()" class="w-full py-2.5 rounded-2xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">
+          Kunci Tetapan Semula
+        </button>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL KOD KELUARGA (FIRST TIME / EDIT)     -->
+  <!-- ========================================== -->
+  <div id="room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-xl max-w-sm w-full p-5">
+      <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900">Masukkan Kod Keluarga</h3>
+      <p class="text-xs text-slate-500 mt-1 mb-4">Gunakan kod unik yang sama (contoh: <b>KLG-2026</b>) supaya semua peranti keluarga dapat melihat dan mengemas kini kalendar yang sama.</p>
+      
+      <input type="text" id="modal-room-input" placeholder="Contoh: KLG-2026" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold uppercase tracking-wide mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+      
+      <div class="flex gap-2">
+        <button onclick="closeRoomModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button onclick="confirmRoomCode()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-sm font-semibold text-white">Sambung</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL LIGHTBOX GAMBAR                      -->
+  <!-- ========================================== -->
+  <div id="lightbox-modal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="lightbox-img" src="" alt="Gambar Peringatan" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain">
+    <button onclick="closeLightbox()" class="fixed top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white text-xl font-bold flex items-center justify-center hover:bg-white/30">×</button>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- FIREBASE COMPAT SDK                        -->
+  <!-- ========================================== -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    // Konfigurasi Firebase Projek Anda (cal-fam-55ad8)
+    const firebaseConfig = {
+      apiKey: "AIzaSyApJ_VB3VelmHYotOgXhiUcshXJF20TyL4",
+      authDomain: "cal-fam-55ad8.firebaseapp.com",
+      databaseURL: "https://cal-fam-55ad8-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "cal-fam-55ad8",
+      storageBucket: "cal-fam-55ad8.firebasestorage.app",
+      messagingSenderId: "947081995136",
+      appId: "1:947081995136:web:4ebbd89d033f98efaa5765"
+    };
+
+    let firebaseApp = null;
+    let db = null;
+    let roomRef = null;
+    let isFirebaseReady = false;
+
+    try {
+      firebaseApp = firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      isFirebaseReady = true;
+    } catch (e) {
+      console.error("Firebase init error:", e);
+    }
+
+    // Data Cuti Umum Malaysia 2026 - 2027 (Kalendar Kuda Ringkas)
+    const MY_HOLIDAYS = {
+      "2026-01-01": "Tahun Baru",
+      "2026-02-01": "Hari Wilayah",
+      "2026-02-17": "Tahun Baru Cina",
+      "2026-02-18": "Tahun Baru Cina (Hari ke-2)",
+      "2026-03-07": "Nuzul Al-Quran",
+      "2026-03-20": "Hari Raya Aidilfitri*",
+      "2026-03-21": "Hari Raya Aidilfitri (H2)*",
+      "2026-05-01": "Hari Pekerja",
+      "2026-05-27": "Hari Raya Aidiladha*",
+      "2026-05-31": "Hari Wesak",
+      "2026-06-01": "Keputeraan YDP Agong",
+      "2026-06-16": "Awal Muharram",
+      "2026-08-25": "Maulidur Rasul",
+      "2026-08-31": "Hari Kebangsaan",
+      "2026-09-16": "Hari Malaysia",
+      "2026-11-08": "Deepavali*",
+      "2026-12-25": "Hari Krismas",
+      "2027-01-01": "Tahun Baru",
+      "2027-02-01": "Hari Wilayah",
+      "2027-02-06": "Tahun Baru Cina",
+      "2027-02-07": "Tahun Baru Cina (H2)",
+      "2027-03-09": "Hari Raya Aidilfitri*",
+      "2027-03-10": "Hari Raya Aidilfitri (H2)*",
+      "2027-05-01": "Hari Pekerja",
+      "2027-05-16": "Hari Raya Aidiladha*",
+      "2027-05-20": "Hari Wesak",
+      "2027-06-06": "Awal Muharram",
+      "2027-06-07": "Keputeraan YDP Agong",
+      "2027-08-15": "Maulidur Rasul",
+      "2027-08-31": "Hari Kebangsaan",
+      "2027-09-16": "Hari Malaysia",
+      "2027-10-28": "Deepavali*",
+      "2027-12-25": "Hari Krismas"
+    };
+
+    // State Aplikasi
+    const STORAGE_KEY_REMINDERS = "family_cal_reminders_v2";
+    const STORAGE_KEY_PROFILES = "family_cal_profiles_v2";
+    const STORAGE_KEY_PIN = "family_cal_pin_v2";
+    const STORAGE_KEY_ROOM = "family_cal_room_code_v2";
+    const STORAGE_KEY_LANG = "family_cal_lang_v2";
+
+    let currentLang = localStorage.getItem(STORAGE_KEY_LANG) || "ms";
+    let currentRoomCode = localStorage.getItem(STORAGE_KEY_ROOM) || "";
+    let profiles = JSON.parse(localStorage.getItem(STORAGE_KEY_PROFILES)) || [
+      { id: "daddy", name: "Daddy", color: "#2563eb" },
+      { id: "mummy", name: "Mummy", color: "#db2777" },
+      { id: "anak", name: "Anak-anak", color: "#059669" }
+    ];
+    let reminders = JSON.parse(localStorage.getItem(STORAGE_KEY_REMINDERS)) || [];
+    let selectedProfileId = profiles[0]?.id || "daddy";
+    let selectedImageBase64 = "";
+
+    let today = new Date();
+    let currentMonth = today.getMonth();
+    let currentYear = today.getFullYear();
+    let selectedDateStr = formatDateISO(today);
+
+    const PROFILE_COLORS = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#e11d48"];
+
+    // Helper Tarikh
+    function formatDateISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getHijriDateString(dateObj) {
+      try {
+        return new Intl.DateTimeFormat(currentLang === "ms" ? "ms-MY-u-ca-islamic" : "en-US-u-ca-islamic", {
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        }).format(dateObj);
+      } catch (e) {
+        return "-";
+      }
+    }
+
+    function getHijriMonthYearString(dateObj) {
+      try {
+        return new Intl.DateTimeFormat(currentLang === "ms" ? "ms-MY-u-ca-islamic" : "en-US-u-ca-islamic", {
+          month: "long",
+          year: "numeric"
+        }).format(dateObj);
+      } catch (e) {
+        return "-";
+      }
+    }
+
+    function getHijriDayNum(dateObj) {
+      try {
+        return new Intl.DateTimeFormat("en-US-u-ca-islamic", { day: "numeric" }).format(dateObj);
+      } catch (e) {
+        return "";
+      }
+    }
+
+    // Kemas kini lencana status sambungan
+    function updateSyncBadge(status, customText) {
+      const badge = document.getElementById("sync-status-badge");
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-text");
+      const roomBtn = document.getElementById("btn-room-code-badge");
+      const roomLabel = document.getElementById("current-room-label");
+
+      if (status === "online") {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        text.textContent = customText || (currentLang === "ms" ? "Segerak Langsung" : "Live Sync");
+      } else if (status === "connecting") {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800";
+        dot.className = "w-2 h-2 rounded-full bg-blue-500";
+        text.textContent = customText || (currentLang === "ms" ? "Menyambung..." : "Connecting...");
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        text.textContent = customText || (currentLang === "ms" ? "Mod Luar Talian" : "Offline Mode");
+      }
+
+      if (currentRoomCode) {
+        roomBtn.classList.remove("hidden");
+        roomLabel.textContent = `Kod: ${currentRoomCode}`;
+      } else {
+        roomBtn.classList.add("hidden");
+      }
+    }
+
+    // Sambung ke Firebase berdasarkan Kod Keluarga
+    function connectToRoom(code) {
+      if (!isFirebaseReady || !db) {
+        updateSyncBadge("offline");
+        return;
+      }
+      const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (!cleanCode) return;
+
+      currentRoomCode = cleanCode;
+      localStorage.setItem(STORAGE_KEY_ROOM, cleanCode);
+      updateSyncBadge("connecting");
+
+      if (roomRef) {
+        roomRef.off();
+      }
+
+      roomRef = db.ref("rooms/" + cleanCode);
+      roomRef.on("value", (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          if (data.profiles && Array.isArray(data.profiles)) {
+            profiles = data.profiles;
+            localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(profiles));
+          }
+          if (data.reminders) {
+            reminders = Object.values(data.reminders);
+            localStorage.setItem(STORAGE_KEY_REMINDERS, JSON.stringify(reminders));
+          } else {
+            reminders = [];
+          }
+        }
+        updateSyncBadge("online");
+        renderAll();
+      }, (error) => {
+        console.error("Firebase read error:", error);
+        updateSyncBadge("offline", "Ralat Awan");
+      });
+    }
+
+    function syncDataToFirebase() {
+      localStorage.setItem(STORAGE_KEY_REMINDERS, JSON.stringify(reminders));
+      localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(profiles));
+
+      if (isFirebaseReady && roomRef && currentRoomCode) {
+        const remindersObj = {};
+        reminders.forEach(r => {
+          remindersObj[r.id] = r;
+        });
+        roomRef.set({
+          profiles: profiles,
+          reminders: remindersObj,
+          updatedAt: Date.now()
+        }).catch(err => console.error("Firebase write error:", err));
+      }
+    }
+
+    function pushLocalDataToCloud() {
+      if (!currentRoomCode) {
+        openRoomModal();
+        return;
+      }
+      syncDataToFirebase();
+      alert(currentLang === "ms" ? "Data tempatan berjaya dimuat naik ke awan!" : "Local data uploaded to cloud!");
+    }
+
+    // Modal Kod Keluarga
+    function openRoomModal() {
+      document.getElementById("modal-room-input").value = currentRoomCode;
+      document.getElementById("room-modal").classList.remove("hidden");
+    }
+
+    function closeRoomModal() {
+      document.getElementById("room-modal").classList.add("hidden");
+    }
+
+    function confirmRoomCode() {
+      const val = document.getElementById("modal-room-input").value.trim().toUpperCase();
+      if (!val) {
+        alert(currentLang === "ms" ? "Sila masukkan Kod Keluarga." : "Please enter a Family Room Code.");
+        return;
+      }
+      closeRoomModal();
+      connectToRoom(val);
+    }
+
+    function saveRoomFromSettings() {
+      const val = document.getElementById("settings-room-input").value.trim().toUpperCase();
+      if (!val) return;
+      connectToRoom(val);
+      alert(currentLang === "ms" ? `Berjaya tukar ke kod: ${val}` : `Switched to room: ${val}`);
+    }
+
+    // Tukar Bahasa
+    function toggleLanguage() {
+      currentLang = currentLang === "ms" ? "en" : "ms";
+      localStorage.setItem(STORAGE_KEY_LANG, currentLang);
+      applyTranslations();
+      renderAll();
+    }
+
+    function applyTranslations() {
+      const isMS = currentLang === "ms";
+      document.getElementById("txt-lang-toggle").textContent = isMS ? "EN" : "BM";
+      document.getElementById("txt-app-title").textContent = isMS ? "Kalendar & Peringatan Ringkas" : "Simple Calendar & Reminders";
+      document.getElementById("txt-app-subtitle").textContent = isMS ? "Kalendar Kuda Malaysia • Hijrah • Kongsi Profil" : "Malaysia Calendar • Hijrah • Shared Profiles";
+      document.getElementById("tab-main").textContent = isMS ? "Peringatan & Kalendar" : "Reminders & Calendar";
+      document.getElementById("txt-tab-settings").textContent = isMS ? "Tetapan" : "Settings";
+      document.getElementById("txt-record-title").textContent = isMS ? "Rekod Peringatan" : "Add Reminder";
+      document.getElementById("txt-profile-label").textContent = isMS ? "Profil:" : "Profile:";
+      document.getElementById("reminder-input").placeholder = isMS ? "Tulis peringatan ringkas di sini..." : "Write a quick reminder here...";
+      document.getElementById("txt-date-label").textContent = isMS ? "Tarikh" : "Date";
+      document.getElementById("txt-time-label").textContent = isMS ? "Masa (Pilihan)" : "Time (Optional)";
+      document.getElementById("btn-save-reminder").textContent = isMS ? "Simpan" : "Save";
+      document.getElementById("txt-upload-title").textContent = isMS ? "Muat Naik Gambar Peringatan" : "Upload Reminder Photo";
+      document.getElementById("txt-upload-desc").textContent = isMS ? "Pilih gambar, kemudian isi tarikh dan rekod ke kalendar." : "Choose a photo, then set the date and save to calendar.";
+      document.getElementById("txt-choose-photo").textContent = isMS ? "Pilih Gambar / Foto" : "Choose Image / Photo";
+      document.getElementById("txt-btn-today").textContent = isMS ? "Hari Ini" : "Today";
+      document.getElementById("txt-reminders-on-date").textContent = isMS ? "PERINGATAN PADA TARIKH INI" : "REMINDERS ON THIS DATE";
+    }
+
+    // Tab Navigasi
+    function switchTab(tab) {
+      const mainView = document.getElementById("view-main");
+      const settingsView = document.getElementById("view-settings");
+      const tabMain = document.getElementById("tab-main");
+      const tabSettings = document.getElementById("tab-settings");
+
+      if (tab === "main") {
+        mainView.classList.remove("hidden");
+        settingsView.classList.add("hidden");
+        tabMain.className = "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition bg-blue-600 text-white shadow-sm";
+        tabSettings.className = "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5";
+      } else {
+        mainView.classList.add("hidden");
+        settingsView.classList.remove("hidden");
+        tabSettings.className = "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition bg-blue-600 text-white shadow-sm inline-flex items-center justify-center gap-1.5";
+        tabMain.className = "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900";
+        document.getElementById("settings-room-input").value = currentRoomCode;
+        renderSettingsProfiles();
+      }
+    }
+
+    // Kunci & Buka Tetapan
+    function unlockSettings() {
+      const savedPin = localStorage.getItem(STORAGE_KEY_PIN) || "1234";
+      const inputPin = document.getElementById("settings-pin-input").value;
+      if (inputPin === savedPin) {
+        document.getElementById("settings-lock-screen").classList.add("hidden");
+        document.getElementById("settings-panel").classList.remove("hidden");
+        document.getElementById("settings-pin-input").value = "";
+      } else {
+        alert(currentLang === "ms" ? "Kata laluan salah!" : "Wrong password!");
+      }
+    }
+
+    function lockSettings() {
+      document.getElementById("settings-lock-screen").classList.remove("hidden");
+      document.getElementById("settings-panel").classList.add("hidden");
+    }
+
+    function changePin() {
+      const newPin = document.getElementById("new-pin-input").value.trim();
+      if (newPin.length < 4) {
+        alert(currentLang === "ms" ? "Kata laluan sekurang-kurangnya 4 aksara." : "Password must be at least 4 characters.");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_PIN, newPin);
+      document.getElementById("new-pin-input").value = "";
+      alert(currentLang === "ms" ? "Kata laluan berjaya ditukar." : "Password updated.");
+    }
+
+    // Profil
+    function renderProfileSelector() {
+      const container = document.getElementById("profile-selector");
+      container.innerHTML = "";
+      if (!profiles.some(p => p.id === selectedProfileId) && profiles.length > 0) {
+        selectedProfileId = profiles[0].id;
+      }
+      profiles.forEach(p => {
+        const isActive = p.id === selectedProfileId;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.onclick = () => {
+          selectedProfileId = p.id;
+          renderProfileSelector();
+        };
+        btn.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 border ${
+          isActive ? "text-white border-transparent shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+        }`;
+        if (isActive) {
+          btn.style.backgroundColor = p.color;
+        }
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background-color: ${isActive ? '#fff' : p.color}"></span> ${p.name}`;
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSettingsProfiles() {
+      const list = document.getElementById("settings-profiles-list");
+      list.innerHTML = "";
+      profiles.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200";
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full" style="background-color: ${p.color}"></span>
+            <span class="text-sm font-semibold text-slate-800">${p.name}</span>
+          </div>
+          ${profiles.length > 1 ? `<button onclick="deleteProfile(${idx})" class="text-xs text-rose-600 hover:underline font-semibold">Padam</button>` : ""}
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function addProfile() {
+      const nameInput = document.getElementById("new-profile-name");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const color = PROFILE_COLORS[profiles.length % PROFILE_COLORS.length];
+      profiles.push({
+        id: "prof_" + Date.now(),
+        name: name,
+        color: color
+      });
+      nameInput.value = "";
+      syncDataToFirebase();
+      renderProfileSelector();
+      renderSettingsProfiles();
+    }
+
+    function deleteProfile(idx) {
+      if (profiles.length <= 1) return;
+      profiles.splice(idx, 1);
+      syncDataToFirebase();
+      renderProfileSelector();
+      renderSettingsProfiles();
+    }
+
+    // Muat Naik & Mampatkan Gambar
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          const MAX_WIDTH = 800;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          selectedImageBase64 = canvas.toDataURL("image/jpeg", 0.72);
+          document.getElementById("image-preview").src = selectedImageBase64;
+          document.getElementById("image-preview-container").classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearSelectedImage() {
+      selectedImageBase64 = "";
+      document.getElementById("image-upload-input").value = "";
+      document.getElementById("image-preview-container").classList.add("hidden");
+    }
+
+    // Simpan Peringatan
+    function saveReminder() {
+      const text = document.getElementById("reminder-input").value.trim();
+      const dateStr = document.getElementById("reminder-date").value || selectedDateStr;
+      const timeStr = document.getElementById("reminder-time").value || "";
+
+      if (!text && !selectedImageBase64) {
+        alert(currentLang === "ms" ? "Sila tulis peringatan atau pilih gambar." : "Please write a reminder or choose a photo.");
+        return;
+      }
+
+      const newReminder = {
+        id: "rem_" + Date.now(),
+        text: text,
+        date: dateStr,
+        time: timeStr,
+        profileId: selectedProfileId,
+        image: selectedImageBase64 || "",
+        createdAt: Date.now()
+      };
+
+      reminders.push(newReminder);
+      syncDataToFirebase();
+
+      // Reset form
+      document.getElementById("reminder-input").value = "";
+      document.getElementById("reminder-time").value = "";
+      clearSelectedImage();
+      selectedDateStr = dateStr;
+
+      const dObj = new Date(dateStr + "T00:00:00");
+      currentMonth = dObj.getMonth();
+      currentYear = dObj.getFullYear();
+
+      renderAll();
+    }
+
+    function deleteReminder(id) {
+      if (!confirm(currentLang === "ms" ? "Padam peringatan ini?" : "Delete this reminder?")) return;
+      reminders = reminders.filter(r => r.id !== id);
+      syncDataToFirebase();
+      renderAll();
+    }
+
+    // Lightbox
+    function openLightbox(src) {
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("lightbox-modal").classList.remove("hidden");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox-modal").classList.add("hidden");
+    }
+
+    // Kalendar Bulanan
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      } else if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      }
+      renderCalendar();
+    }
+
+    function goToToday() {
+      const now = new Date();
+      currentMonth = now.getMonth();
+      currentYear = now.getFullYear();
+      selectedDateStr = formatDateISO(now);
+      document.getElementById("reminder-date").value = selectedDateStr;
+      renderAll();
+    }
+
+    function renderCalendar() {
+      const monthNamesMS = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+      const monthNamesEN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const dayNamesMS = ["Aha", "Isn", "Sel", "Rab", "Kha", "Jum", "Sab"];
+      const dayNamesEN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      const mNames = currentLang === "ms" ? monthNamesMS : monthNamesEN;
+      const dNames = currentLang === "ms" ? dayNamesMS : dayNamesEN;
+
+      document.getElementById("calendar-month-year").textContent = `${mNames[currentMonth]} ${currentYear}`;
+      const midDate = new Date(currentYear, currentMonth, 15);
+      document.getElementById("calendar-hijri-month").textContent = getHijriMonthYearString(midDate);
+
+      // Header hari
+      const wdContainer = document.getElementById("calendar-weekdays");
+      wdContainer.innerHTML = dNames.map((d, i) => 
+        `<div class="text-[11px] font-bold py-1 ${i === 0 || i === 6 ? 'text-rose-500' : 'text-slate-500'}">${d}</div>`
+      ).join("");
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayStr = formatDateISO(new Date());
+
+      const grid = document.getElementById("calendar-days");
+      grid.innerHTML = "";
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += `<div class="rounded-xl bg-slate-50/50"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dObj = new Date(currentYear, currentMonth, day);
+        const dateStr = formatDateISO(dObj);
+        const isToday = dateStr === todayStr;
+        const isSelected = dateStr === selectedDateStr;
+        const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
+        const holiday = MY_HOLIDAYS[dateStr];
+        const dayReminders = reminders.filter(r => r.date === dateStr);
+        const hijriNum = getHijriDayNum(dObj);
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.onclick = () => {
+          selectedDateStr = dateStr;
+          document.getElementById("reminder-date").value = dateStr;
+          renderCalendar();
+          renderSelectedDatePanel();
+        };
+
+        cell.className = `day-cell rounded-2xl p-1.5 flex flex-col items-start justify-between text-left border ${
+          isSelected
+            ? "bg-blue-50 border-blue-500 ring-2 ring-blue-500/20"
+            : isToday
+              ? "bg-indigo-50/60 border-indigo-300"
+              : holiday
+                ? "bg-rose-50/60 border-rose-200"
+                : "bg-white border-slate-100 hover:border-slate-300"
+        }`;
+
+        let dotsHtml = "";
+        if (dayReminders.length > 0) {
+          dotsHtml = `<div class="flex flex-wrap gap-0.5 mt-1">` +
+            dayReminders.slice(0, 4).map(r => {
+              const p = profiles.find(pr => pr.id === r.profileId);
+              const col = p ? p.color : "#2563eb";
+              return `<span class="w-1.5 h-1.5 rounded-full" style="background-color:${col}"></span>`;
+            }).join("") +
+            (dayReminders.length > 4 ? `<span class="text-[8px] text-slate-500 font-bold leading-none">+</span>` : "") +
+            `</div>`;
+        }
+
+        cell.innerHTML = `
+          <div class="w-full flex items-start justify-between">
+            <span class="text-xs sm:text-sm font-bold leading-none ${
+              isSelected ? "text-blue-700" : holiday || isWeekend ? "text-rose-600" : "text-slate-800"
+            }">${day}</span>
+            <span class="text-[9px] text-emerald-700 font-medium leading-none">${hijriNum}</span>
+          </div>
+          <div class="w-full mt-auto">
+            ${holiday ? `<div class="holiday-badge text-rose-600 font-semibold truncate w-full">${holiday}</div>` : ""}
+            ${dotsHtml}
+          </div>
+        `;
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderSelectedDatePanel() {
+      const dObj = new Date(selectedDateStr + "T00:00:00");
+      document.getElementById("selected-day-num").textContent = dObj.getDate();
+
+      const fullFormatted = new Intl.DateTimeFormat(currentLang === "ms" ? "ms-MY" : "en-MY", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).format(dObj);
+      document.getElementById("selected-date-full").textContent = fullFormatted;
+      document.getElementById("selected-hijri-text").textContent = getHijriDateString(dObj);
+
+      const holidayEl = document.getElementById("selected-date-holiday");
+      if (MY_HOLIDAYS[selectedDateStr]) {
+        holidayEl.textContent = "🎉 " + MY_HOLIDAYS[selectedDateStr];
+        holidayEl.classList.remove("hidden");
+      } else {
+        holidayEl.classList.add("hidden");
+      }
+
+      const listContainer = document.getElementById("selected-date-reminders");
+      const dayReminders = reminders.filter(r => r.date === selectedDateStr)
+        .sort((a, b) => (a.time || "23:59").localeCompare(b.time || "23:59"));
+
+      if (dayReminders.length === 0) {
+        listContainer.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">${
+          currentLang === "ms" ? "Tiada peringatan pada tarikh ini." : "No reminders on this date."
+        }</div>`;
+        return;
+      }
+
+      listContainer.innerHTML = dayReminders.map(r => {
+        const p = profiles.find(pr => pr.id === r.profileId) || { name: "Umum", color: "#64748b" };
+        return `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background-color:${p.color}">${p.name}</span>
+                ${r.time ? `<span class="text-[11px] font-semibold text-slate-500">🕒 ${r.time}</span>` : ""}
+              </div>
+              ${r.text ? `<p class="text-sm text-slate-800 whitespace-pre-wrap break-words">${r.text}</p>` : ""}
+              ${r.image ? `<img src="${r.image}" onclick="openLightbox('${r.image}')" class="mt-2 h-24 w-auto rounded-xl border border-slate-200 object-cover cursor-zoom-in hover:opacity-90 transition" alt="Lampiran">` : ""}
+            </div>
+            <button onclick="deleteReminder('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition shrink-0" title="Padam">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderProfileSelector();
+      renderCalendar();
+      renderSelectedDatePanel();
+    }
+
+    // Mula Aplikasi
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("reminder-date").value = selectedDateStr;
+      applyTranslations();
+      renderAll();
+
+      if (currentRoomCode) {
+        connectToRoom(currentRoomCode);
+      } else {
+        updateSyncBadge("offline");
+        // Papar modal Kod Keluarga pertama kali
+        setTimeout(() => {
+          openRoomModal();
+        }, 400);
+      }
+    });
+  </script>
+</body>
+</html>
